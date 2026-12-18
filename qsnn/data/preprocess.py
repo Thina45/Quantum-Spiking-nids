@@ -26,7 +26,7 @@ from sklearn.preprocessing import (
 )
 
 from ..config import Config
-from .datasets import DatasetSpec, load_raw, make_synthetic, norm_col
+from .datasets import DatasetSpec, load_raw, load_raw_presplit, make_synthetic, norm_col
 
 
 # --------------------------------------------------------------------------- #
@@ -148,6 +148,53 @@ def encode_features(X: pd.DataFrame, spec: DatasetSpec) -> Tuple[np.ndarray, Lis
     X = X.apply(pd.to_numeric, errors="coerce")
     X = X.fillna(X.median(numeric_only=True)).fillna(0.0)
     return X.to_numpy(dtype=np.float32), list(X.columns)
+
+
+def encode_features_fit(X: pd.DataFrame, spec: DatasetSpec) -> Tuple[np.ndarray, List[str], Dict]:
+    """Like :func:`encode_features`, but also returns everything needed to
+    apply the IDENTICAL encoding to a separate (official/day-disjoint) test
+    pool, so train and test can't silently diverge in their one-hot columns
+    or their imputed medians (a leakage-safety requirement for a presplit
+    dataset, where train and test are never pooled before fitting)."""
+    X = X.copy()
+    cat = [c for c in X.columns
+           if c in spec.categorical_cols or X[c].dtype == object
+           or isinstance(X[c].dtype, pd.CategoricalDtype)]
+
+    cat_tops: Dict[str, List[str]] = {}
+    for c in cat:
+        s = X[c].astype(str).str.strip().str.lower()
+        top = s.value_counts().nlargest(15).index
+        cat_tops[c] = list(top)
+        X[c] = s.where(s.isin(top), "other")
+    if cat:
+        X = pd.get_dummies(X, columns=cat, dummy_na=False, dtype=np.float32)
+
+    X = X.apply(pd.to_numeric, errors="coerce")
+    medians = X.median(numeric_only=True)
+    X = X.fillna(medians).fillna(0.0)
+    columns = list(X.columns)
+    encoder_info = {"cat_tops": cat_tops, "columns": columns,
+                     "medians": medians.to_dict()}
+    return X.to_numpy(dtype=np.float32), columns, encoder_info
+
+
+def encode_features_apply(X: pd.DataFrame, spec: DatasetSpec, encoder_info: Dict) -> np.ndarray:
+    """Apply an encoding fit by :func:`encode_features_fit` (same category
+    buckets, same column order, same median fill) to a different pool."""
+    X = X.copy()
+    cat = [c for c in X.columns if c in encoder_info["cat_tops"]]
+    for c in cat:
+        s = X[c].astype(str).str.strip().str.lower()
+        top = set(encoder_info["cat_tops"][c])
+        X[c] = s.where(s.isin(top), "other")
+    if cat:
+        X = pd.get_dummies(X, columns=cat, dummy_na=False, dtype=np.float32)
+
+    X = X.apply(pd.to_numeric, errors="coerce")
+    X = X.reindex(columns=encoder_info["columns"], fill_value=0.0)
+    X = X.fillna(pd.Series(encoder_info["medians"])).fillna(0.0)
+    return X.to_numpy(dtype=np.float32)
 
 
 def make_scaler(kind: str, seed: int):
@@ -321,6 +368,91 @@ def build_dataset(cfg: Config, verbose: bool = True) -> DataBundle:
     )
     if verbose:
         print("[prep]  bundle ready\n" + bundle.summary())
+    return bundle
+
+
+def build_dataset_presplit(cfg: Config, verbose: bool = True) -> DataBundle:
+    """Like :func:`build_dataset`, but anchored to the official (UNSW-NB15) or
+    a day-disjoint (CIC-IDS2017) train/test split instead of pooling every
+    raw file and drawing a fresh random split. Every fitted transform
+    (categorical buckets, imputation medians, scaler, MI filter, PCA) is
+    fit on the train pool only and applied unchanged to test -- the same
+    no-leakage discipline build_dataset already uses, just anchored to the
+    real split boundary instead of a random one.
+    """
+    d = cfg.data
+    if d.dataset == "synthetic":
+        raise ValueError("build_dataset_presplit has no synthetic-data path")
+
+    train_df, test_df, spec = load_raw_presplit(d.dataset, d.root)
+    train_df = clean_frame(train_df, spec)
+    test_df = clean_frame(test_df, spec)
+    common = [c for c in train_df.columns if c in set(test_df.columns)]
+    train_df, test_df = train_df[common], test_df[common]
+
+    X_tr_df, y_tr, class_names = extract_labels(train_df, spec, d.binary, d.min_class_count)
+    X_te_df, y_te, _ = extract_labels(test_df, spec, d.binary, d.min_class_count)
+    # test may legitimately contain attack types never seen in train (e.g. the
+    # CIC day-disjoint split); under binary labelling this is still just
+    # "attack" vs "benign", so no column needs to be reconciled for y itself.
+
+    X_tr, feat_names, enc_info = encode_features_fit(X_tr_df, spec)
+    X_te = encode_features_apply(X_te_df, spec, enc_info)
+    if verbose:
+        print(f"[prep]  presplit after encoding: train {X_tr.shape[0]:,} x {X_tr.shape[1]}, "
+              f"test {X_te.shape[0]:,} x {X_te.shape[1]} ({len(class_names)} classes)")
+
+    # --- carve a validation set out of train only (test stays untouched) ---
+    strat = y_tr if np.bincount(y_tr).min() >= 2 else None
+    val_frac = d.val_size / (1.0 - d.test_size)
+    X_tr, X_va, y_tr, y_va = train_test_split(
+        X_tr, y_tr, test_size=val_frac, random_state=d.seed, stratify=strat)
+
+    if d.balance == "undersample":
+        X_tr, y_tr = undersample(X_tr, y_tr, d.seed)
+
+    scaler = make_scaler(d.scaler, d.seed).fit(X_tr)
+    X_tr, X_va, X_te = (scaler.transform(a).astype(np.float32)
+                        for a in (X_tr, X_va, X_te))
+
+    if d.select_k and 0 < d.select_k < X_tr.shape[1]:
+        sub = min(len(X_tr), 20_000)
+        rng = np.random.default_rng(d.seed)
+        s = rng.choice(len(X_tr), size=sub, replace=False)
+        mi = mutual_info_classif(X_tr[s], y_tr[s], random_state=d.seed)
+        keep = np.sort(np.argsort(mi)[::-1][:d.select_k])
+        X_tr, X_va, X_te = X_tr[:, keep], X_va[:, keep], X_te[:, keep]
+        feat_names = [feat_names[i] for i in keep]
+        if verbose:
+            print(f"[prep]  MI filter -> {len(keep)} features")
+
+    reducer_info: Dict = {"kind": d.reducer}
+    if d.reducer == "pca" and X_tr.shape[1] > d.n_features:
+        pca = PCA(n_components=d.n_features, random_state=d.seed, whiten=False).fit(X_tr)
+        X_tr, X_va, X_te = (pca.transform(a).astype(np.float32) for a in (X_tr, X_va, X_te))
+        feat_names = [f"pc{i + 1}" for i in range(d.n_features)]
+        reducer_info["explained_variance"] = float(pca.explained_variance_ratio_.sum())
+        if verbose:
+            print(f"[prep]  PCA -> {d.n_features} dims "
+                  f"(explained variance {reducer_info['explained_variance']:.3f})")
+    elif X_tr.shape[1] > d.n_features:
+        X_tr, X_va, X_te = (a[:, :d.n_features] for a in (X_tr, X_va, X_te))
+        feat_names = feat_names[:d.n_features]
+
+    final = MinMaxScaler(feature_range=(0.0, 1.0)).fit(X_tr)
+    X_tr, X_va, X_te = (np.clip(final.transform(a), 0.0, 1.0).astype(np.float32)
+                        for a in (X_tr, X_va, X_te))
+
+    bundle = DataBundle(
+        X_train=X_tr, y_train=y_tr, X_val=X_va, y_val=y_va, X_test=X_te, y_test=y_te,
+        feature_names=feat_names, class_names=class_names,
+        class_weights=compute_class_weights(y_tr, len(class_names)),
+        meta={"dataset": spec.name, "dataset_key": spec.key, "source": spec.url,
+              "reducer": reducer_info, "scaler": d.scaler, "binary": d.binary,
+              "seed": d.seed, "split": "presplit"},
+    )
+    if verbose:
+        print("[prep]  presplit bundle ready\n" + bundle.summary())
     return bundle
 
 

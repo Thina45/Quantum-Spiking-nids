@@ -1,0 +1,119 @@
+{
+  "config": {
+    "data": {
+      "dataset": "unsw_nb15",
+      "root": "data/raw/unsw_nb15",
+      "cache_dir": "data/processed",
+      "max_rows": 200000,
+      "balance": "undersample",
+      "binary": true,
+      "min_class_count": 200,
+      "scaler": "quantile",
+      "select_k": 32,
+      "reducer": "pca",
+      "n_features": 8,
+      "test_size": 0.2,
+      "val_size": 0.1,
+      "seed": 42,
+      "n_jobs": -1
+    },
+    "encoding": {
+      "scheme": "phase",
+      "timesteps": 12,
+      "gain": 1.0,
+      "tau": 3.0,
+      "deterministic": false,
+      "seed": 42
+    },
+    "model": {
+      "n_qubits": 8,
+      "n_qlif_layers": 2,
+      "ansatz_layers": 2,
+      "ansatz": "strong",
+      "beta": 0.9,
+      "learn_beta": true,
+      "threshold": 0.55,
+      "learn_threshold": false,
+      "reset": "subtract",
+      "angle_map": "sigmoid",
+      "angle_gain": 2.0,
+      "angle_bias": -2.0,
+      "surrogate": "fast_sigmoid",
+      "surrogate_alpha": 5.0,
+      "readout": "rate_mem_prob",
+      "dropout": 0.1,
+      "n_classes": 2,
+      "diff_method": "backprop"
+    },
+    "noise": {
+      "enabled": false,
+      "backend": "analytic",
+      "depolarizing": 0.01,
+      "amplitude_damping": 0.005,
+      "phase_damping": 0.0,
+      "readout_error": 0.0,
+      "shots": null,
+      "ibm_backend": "ibm_brisbane"
+    },
+    "train": {
+      "epochs": 2,
+      "batch_size": 256,
+      "lr": 0.003,
+      "quantum_lr": 0.01,
+      "weight_decay": 0.0001,
+      "optimizer": "adamw",
+      "scheduler": "cosine",
+      "loss": "focal",
+      "focal_gamma": 2.0,
+      "grad_clip": 1.0,
+      "patience": 8,
+      "device": "auto",
+      "num_workers": 0,
+      "amp": false,
+      "log_every": 50,
+      "out_dir": "artifacts/official_split",
+      "run_name": "official_unsw_nb15_classical_snn_seed42_sanity",
+      "save_best": true,
+      "seed": 42
+    },
+    "baselines": {
+      "enabled": [
+        "rf",
+        "svm",
+        "mlp",
+        "qsvc",
+        "qcnn"
+      ],
+      "qsvc_max_train": 500,
+      "qsvc_reps": 2,
+      "qcnn_epochs": 20
+    }
+  },
+  "result": {
+    "detection": {
+      "accuracy": 0.7531325408883726,
+      "balanced_accuracy": 0.7917911841798362,
+      "precision": 0.6164512338425382,
+      "recall": 0.9652697916187497,
+      "f1": 0.7523978558238764,
+      "f1_macro": 0.7531303673801352,
+      "mcc": 0.5827827449484629,
+      "tp": 20984,
+      "tn": 21150,
+      "fp": 13056,
+      "fn": 755,
+      "fpr": 0.38168742325907734,
+      "fnr": 0.03473020838125029,
+      "tnr_specificity": 0.6183125767409227,
+      "detection_rate": 0.9652697916187497,
+      "roc_auc": 0.894862600392348,
+      "pr_auc": 0.8000565880627176
+    },
+    "efficiency": {},
+    "classes": [
+      "benign",
+      "attack"
+    ],
+    "dataset": "UNSW-NB15"
+  }
+}

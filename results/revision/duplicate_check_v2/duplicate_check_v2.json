@@ -1,0 +1,57 @@
+{
+  "cicids2017": {
+    "method": "flow_identity_exact_match",
+    "identity_columns_used_full": [
+      "flow_id",
+      "source_ip",
+      "destination_ip",
+      "source_port",
+      "destination_port",
+      "timestamp"
+    ],
+    "identity_columns_used_5tuple_no_timestamp": [
+      "source_ip",
+      "destination_ip",
+      "source_port",
+      "destination_port"
+    ],
+    "n_train": 185057,
+    "n_test": 52874,
+    "full_identity_match_count": 822,
+    "full_identity_match_pct": 1.554639331240307,
+    "five_tuple_match_count_ignoring_timestamp": 12055,
+    "five_tuple_match_pct_ignoring_timestamp": 22.799485569467034
+  },
+  "unsw_nb15": {
+    "method": "euclidean_nn_distance_prescaling_raw_feature_space",
+    "note": "Option A (flow-identity) not possible: the only identity-like column present in the actual release files used here is 'id' (a row index); srcip/dstip/sport/dsport/stime/ltime are not present in UNSW_NB15_training-set.csv / testing-set.csv.",
+    "identity_columns_checked_but_absent": [
+      "srcip",
+      "dstip",
+      "sport",
+      "dsport",
+      "stime",
+      "ltime"
+    ],
+    "identity_columns_actually_present": [],
+    "feature_space_dims": 78,
+    "n_train": 91098,
+    "n_test": 26028,
+    "nn_distance_percentiles": {
+      "min": 0.0,
+      "p1": 0.0,
+      "p5": 1.1920928955078125e-07,
+      "p25": 0.22071076929569244,
+      "median": 0.41453495621681213,
+      "p75": 0.613953098654747,
+      "p95": 1.162642180919647,
+      "max": 41.3324089050293
+    },
+    "near_zero_distance_count_lt_1e-6": 2007,
+    "near_zero_distance_pct_lt_1e-6": 7.710926694329184,
+    "near_duplicate_count_lt_0.1": 3783,
+    "near_duplicate_pct_lt_0.1": 14.534347625633933,
+    "near_duplicate_count_lt_0.5": 16147,
+    "near_duplicate_pct_lt_0.5": 62.03703703703704
+  }
+}

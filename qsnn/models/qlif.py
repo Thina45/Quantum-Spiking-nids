@@ -73,6 +73,15 @@ def _ansatz(weights: torch.Tensor, wires: List[int], kind: str) -> None:
                 for i in range(n):
                     qml.CNOT(wires=[wires[i], wires[(i + 1) % n]])
         return
+    if kind == "none":
+        # Ablation: same per-qubit rotations as "ring", no entangling gate at
+        # all. Isolates what coupling the population (vs. independent qubits)
+        # buys over the classical-LIF control.
+        for layer in range(weights.shape[0]):
+            for i, w in enumerate(wires):
+                qml.RY(weights[layer, i, 0], wires=w)
+                qml.RZ(weights[layer, i, 1], wires=w)
+        return
     raise ValueError(f"unknown ansatz '{kind}'")
 
 
@@ -82,6 +91,8 @@ def _weight_shape(kind: str, layers: int, n_wires: int) -> Tuple[int, ...]:
     if kind == "basic":
         return (layers, n_wires)
     if kind == "ring":
+        return (layers, n_wires, 2)
+    if kind == "none":
         return (layers, n_wires, 2)
     raise ValueError(f"unknown ansatz '{kind}'")
 

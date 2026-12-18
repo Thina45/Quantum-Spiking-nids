@@ -134,6 +134,33 @@ def _find_files(root: str, patterns: Sequence[str]) -> List[str]:
     return out
 
 
+def _read_one_csv(path: str, spec: DatasetSpec) -> Optional[pd.DataFrame]:
+    """Read a single raw CSV, normalise columns, drop export-artifact blank rows."""
+    try:
+        df = pd.read_csv(path, **spec.read_kwargs)
+    except UnicodeDecodeError:
+        # a couple of the CIC-IDS2017 release CSVs have stray non-UTF-8
+        # bytes; latin1 maps every byte to a codepoint so it never raises.
+        df = pd.read_csv(path, encoding="latin1", **spec.read_kwargs)
+    except Exception as exc:                      # pragma: no cover
+        print(f"[data]  skipping {os.path.basename(path)}: {exc}")
+        return None
+    if df.empty:
+        return None
+    # some CIC-IDS2017 release CSVs ship with trailing fully-blank rows
+    # (an export artifact, not real flows) -- drop them before sampling
+    # or they would otherwise be read as label="nan" -> classified attack.
+    n_before = len(df)
+    df = df.dropna(axis=0, how="all")
+    if len(df) < n_before:
+        print(f"[data]  {os.path.basename(path)}: dropped "
+              f"{n_before - len(df):,} fully-blank rows", flush=True)
+    if df.empty:
+        return None
+    df.columns = [norm_col(c) for c in df.columns]
+    return df
+
+
 def load_raw(
     dataset: str,
     root: str,
@@ -159,18 +186,9 @@ def load_raw(
     frames: List[pd.DataFrame] = []
 
     for path in files:
-        try:
-            df = pd.read_csv(path, **spec.read_kwargs)
-        except UnicodeDecodeError:
-            # a couple of the CIC-IDS2017 release CSVs have stray non-UTF-8
-            # bytes; latin1 maps every byte to a codepoint so it never raises.
-            df = pd.read_csv(path, encoding="latin1", **spec.read_kwargs)
-        except Exception as exc:                      # pragma: no cover
-            print(f"[data]  skipping {os.path.basename(path)}: {exc}")
+        df = _read_one_csv(path, spec)
+        if df is None:
             continue
-        if df.empty:
-            continue
-        df.columns = [norm_col(c) for c in df.columns]
         if per_file is not None and len(df) > per_file:
             idx = rng.choice(len(df), size=per_file, replace=False)
             df = df.iloc[np.sort(idx)]
@@ -193,6 +211,76 @@ def load_raw(
 
     print(f"[data]  combined: {df.shape[0]:,} rows x {df.shape[1]} cols")
     return df, spec
+
+
+# Which raw file(s) belong to the official/day-disjoint train vs. test pool,
+# per dataset. UNSW-NB15 ships pre-split; CIC-IDS2017 does not, so this is a
+# specific proposed split (train Mon-Thu, test Fri), not part of the original
+# benchmark distribution.
+_PRESPLIT_FILES = {
+    "unsw_nb15": {
+        "train": ["UNSW_NB15_training-set.csv"],
+        "test": ["UNSW_NB15_testing-set.csv"],
+    },
+    "cicids2017": {
+        "train": ["Monday", "Tuesday", "Wednesday", "Thursday"],
+        "test": ["Friday"],
+    },
+}
+
+
+def load_raw_presplit(
+    dataset: str, root: str,
+) -> tuple[pd.DataFrame, pd.DataFrame, DatasetSpec]:
+    """Load the official (UNSW-NB15) or a day-disjoint (CIC-IDS2017) train/test
+    split, keeping the two pools separate instead of pooling-then-resplitting.
+
+    No row subsampling here -- these splits are evaluated at full size.
+    """
+    if dataset not in _PRESPLIT_FILES:
+        raise ValueError(
+            f"no pre-split mapping defined for '{dataset}'; supported: "
+            f"{sorted(_PRESPLIT_FILES)}"
+        )
+    spec = get_spec(dataset)
+    all_files = _find_files(root, spec.glob_patterns)
+    if not all_files:
+        raise FileNotFoundError(f"No CSVs for '{spec.name}' under '{root}'.")
+
+    def _pool(tokens: List[str]) -> pd.DataFrame:
+        matches = [p for p in all_files
+                   if any(tok.lower() in os.path.basename(p).lower() for tok in tokens)]
+        if not matches:
+            raise FileNotFoundError(
+                f"none of {tokens} matched any file under '{root}' "
+                f"(found: {[os.path.basename(p) for p in all_files]})"
+            )
+        frames = []
+        for path in matches:
+            df = _read_one_csv(path, spec)
+            if df is not None:
+                frames.append(df)
+                print(f"[data]  {os.path.basename(path):<48} {len(df):>9,} rows")
+        if not frames:
+            raise RuntimeError(f"all matches for {tokens} failed to parse")
+        common = set(frames[0].columns)
+        for f in frames[1:]:
+            common &= set(f.columns)
+        common_cols = [c for c in frames[0].columns if c in common]
+        return pd.concat([f[common_cols] for f in frames], ignore_index=True)
+
+    mapping = _PRESPLIT_FILES[dataset]
+    train_df = _pool(mapping["train"])
+    test_df = _pool(mapping["test"])
+
+    # Align train/test on their shared columns too (independent per-file
+    # column sets could otherwise differ between the two pools).
+    common = [c for c in train_df.columns if c in set(test_df.columns)]
+    train_df, test_df = train_df[common], test_df[common]
+
+    print(f"[data]  presplit train: {train_df.shape[0]:,} rows, "
+          f"test: {test_df.shape[0]:,} rows, {len(common)} shared cols")
+    return train_df, test_df, spec
 
 
 def make_synthetic(

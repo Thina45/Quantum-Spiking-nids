@@ -1,0 +1,54 @@
+{
+  "unsw_nb15": {
+    "final_8dim_post_pca": {
+      "representation": "final_8dim_post_pca",
+      "n_train": 88138,
+      "n_test": 26028,
+      "exact_duplicate_count": 1963,
+      "exact_duplicate_pct": 7.541877977562625,
+      "near_duplicate_count_cos_ge_0.999": 24991,
+      "near_duplicate_pct_cos_ge_0.999": 96.01582910711541,
+      "near_duplicate_count_cos_ge_0.995": 25996,
+      "near_duplicate_pct_cos_ge_0.995": 99.87705547871523,
+      "mean_nearest_neighbor_cosine_similarity": 0.9997788071632385
+    },
+    "pre_pca_post_mi_filter": {
+      "representation": "pre_pca_post_mi_filter",
+      "n_train": 91098,
+      "n_test": 26028,
+      "exact_duplicate_count": 2006,
+      "exact_duplicate_pct": 7.707084678039035,
+      "near_duplicate_count_cos_ge_0.999": 16555,
+      "near_duplicate_pct_cos_ge_0.999": 63.60457968341786,
+      "near_duplicate_count_cos_ge_0.995": 24900,
+      "near_duplicate_pct_cos_ge_0.995": 95.66620562471185,
+      "mean_nearest_neighbor_cosine_similarity": 0.998651385307312
+    }
+  },
+  "cicids2017": {
+    "final_8dim_post_pca": {
+      "representation": "final_8dim_post_pca",
+      "n_train": 73156,
+      "n_test": 52874,
+      "exact_duplicate_count": 69,
+      "exact_duplicate_pct": 0.13049892196542726,
+      "near_duplicate_count_cos_ge_0.999": 52305,
+      "near_duplicate_pct_cos_ge_0.999": 98.92385671596627,
+      "near_duplicate_count_cos_ge_0.995": 52808,
+      "near_duplicate_pct_cos_ge_0.995": 99.87517494420699,
+      "mean_nearest_neighbor_cosine_similarity": 0.9999281764030457
+    },
+    "pre_pca_post_mi_filter": {
+      "representation": "pre_pca_post_mi_filter",
+      "n_train": 185057,
+      "n_test": 52874,
+      "exact_duplicate_count": 244,
+      "exact_duplicate_pct": 0.4614744486893369,
+      "near_duplicate_count_cos_ge_0.999": 51677,
+      "near_duplicate_pct_cos_ge_0.999": 97.73612739720846,
+      "near_duplicate_count_cos_ge_0.995": 52697,
+      "near_duplicate_pct_cos_ge_0.995": 99.66524189582782,
+      "mean_nearest_neighbor_cosine_similarity": 0.999849259853363
+    }
+  }
+}

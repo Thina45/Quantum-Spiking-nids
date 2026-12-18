@@ -163,7 +163,8 @@ def evaluate(model: nn.Module, loader: DataLoader, device: torch.device,
 
 def train(model: nn.Module, loaders: Dict[str, DataLoader], cfg: Config,
           class_weights: np.ndarray, n_classes: int = 2,
-          verbose: bool = True, resume_path: Optional[str] = None
+          verbose: bool = True, resume_path: Optional[str] = None,
+          grad_log_path: Optional[str] = None
           ) -> Tuple[nn.Module, History]:
     device = resolve_device(cfg.train.device)
     model.to(device)
@@ -171,6 +172,13 @@ def train(model: nn.Module, loaders: Dict[str, DataLoader], cfg: Config,
     opt = make_optimizer(model, cfg)
     sched = make_scheduler(opt, cfg)
     hist = History()
+
+    grad_log_fh = None
+    if grad_log_path:
+        os.makedirs(os.path.dirname(grad_log_path) or ".", exist_ok=True)
+        grad_log_fh = open(grad_log_path, "a", newline="")
+        if grad_log_fh.tell() == 0:
+            grad_log_fh.write("epoch,step,param_name,grad_norm\n")
 
     best_f1, best_state, bad_epochs, start_epoch = -1.0, None, 0, 1
     out_dir = os.path.join(cfg.train.out_dir, cfg.train.run_name)
@@ -198,6 +206,10 @@ def train(model: nn.Module, loaders: Dict[str, DataLoader], cfg: Config,
             loss = criterion(logits, yb)
             opt.zero_grad(set_to_none=True)
             loss.backward()
+            if grad_log_fh is not None:
+                for name, p in model.named_parameters():
+                    if p.grad is not None:
+                        grad_log_fh.write(f"{epoch},{step},{name},{p.grad.norm().item():.8e}\n")
             if cfg.train.grad_clip:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.train.grad_clip)
             opt.step()
@@ -243,6 +255,9 @@ def train(model: nn.Module, loaders: Dict[str, DataLoader], cfg: Config,
             if verbose:
                 print(f"  early stop at epoch {epoch} (best val f1 {best_f1:.4f})")
             break
+
+    if grad_log_fh is not None:
+        grad_log_fh.close()
 
     if best_state is not None:
         model.load_state_dict(best_state)

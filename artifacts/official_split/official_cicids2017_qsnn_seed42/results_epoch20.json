@@ -1,0 +1,136 @@
+{
+  "config": {
+    "data": {
+      "dataset": "cicids2017",
+      "root": "data/raw/cicids2017",
+      "cache_dir": "data/processed",
+      "max_rows": 300000,
+      "balance": "undersample",
+      "binary": true,
+      "min_class_count": 500,
+      "scaler": "quantile",
+      "select_k": 40,
+      "reducer": "pca",
+      "n_features": 8,
+      "test_size": 0.2,
+      "val_size": 0.1,
+      "seed": 42,
+      "n_jobs": -1
+    },
+    "encoding": {
+      "scheme": "phase",
+      "timesteps": 12,
+      "gain": 1.0,
+      "tau": 3.0,
+      "deterministic": false,
+      "seed": 42
+    },
+    "model": {
+      "n_qubits": 8,
+      "n_qlif_layers": 2,
+      "ansatz_layers": 2,
+      "ansatz": "strong",
+      "beta": 0.9,
+      "learn_beta": true,
+      "threshold": 0.55,
+      "learn_threshold": false,
+      "reset": "subtract",
+      "angle_map": "sigmoid",
+      "angle_gain": 2.0,
+      "angle_bias": -2.0,
+      "surrogate": "fast_sigmoid",
+      "surrogate_alpha": 5.0,
+      "readout": "rate_mem_prob",
+      "dropout": 0.1,
+      "n_classes": 2,
+      "diff_method": "backprop"
+    },
+    "noise": {
+      "enabled": false,
+      "backend": "analytic",
+      "depolarizing": 0.01,
+      "amplitude_damping": 0.005,
+      "phase_damping": 0.0,
+      "readout_error": 0.0,
+      "shots": null,
+      "ibm_backend": "ibm_brisbane"
+    },
+    "train": {
+      "epochs": 30,
+      "batch_size": 256,
+      "lr": 0.003,
+      "quantum_lr": 0.01,
+      "weight_decay": 0.0001,
+      "optimizer": "adamw",
+      "scheduler": "cosine",
+      "loss": "focal",
+      "focal_gamma": 2.0,
+      "grad_clip": 1.0,
+      "patience": 8,
+      "device": "auto",
+      "num_workers": 0,
+      "amp": false,
+      "log_every": 50,
+      "out_dir": "artifacts/official_split",
+      "run_name": "official_cicids2017_qsnn_seed42",
+      "save_best": true,
+      "seed": 42
+    },
+    "baselines": {
+      "enabled": [
+        "rf",
+        "svm",
+        "mlp",
+        "qsvc",
+        "qcnn"
+      ],
+      "qsvc_max_train": 500,
+      "qsvc_reps": 2,
+      "qcnn_epochs": 20
+    }
+  },
+  "result": {
+    "detection": {
+      "accuracy": 0.7755912543392207,
+      "balanced_accuracy": 0.6984719604431417,
+      "precision": 0.8912293668391229,
+      "recall": 0.4259968838886171,
+      "f1": 0.5764551577889324,
+      "f1_macro": 0.7119066568499057,
+      "mcc": 0.505171901440859,
+      "tp": 94055,
+      "tn": 383627,
+      "fp": 11479,
+      "fn": 126733,
+      "fpr": 0.02905296300233355,
+      "fnr": 0.5740031161113829,
+      "tnr_specificity": 0.9709470369976665,
+      "detection_rate": 0.4259968838886171,
+      "roc_auc": 0.7274051938611841,
+      "pr_auc": 0.7156029090413105
+    },
+    "efficiency": {
+      "n_qubits": 8,
+      "circuit_depth_per_timestep": 15,
+      "total_circuit_depth": 360,
+      "two_qubit_gates_per_timestep": 32,
+      "circuit_evals_per_sample": 24,
+      "quantum_params": 96,
+      "classical_params": 244,
+      "total_params": 340,
+      "timesteps": 12,
+      "batch_size": 256.0,
+      "latency_ms_total": 1934.999599994626,
+      "latency_ms_per_sample": 7.558592187479007,
+      "throughput_flows_per_s": 132.29976895122408,
+      "spike_rate": 0.1929524689912796,
+      "sparsity_saving": 0.8070475310087204
+    },
+    "classes": [
+      "benign",
+      "attack"
+    ],
+    "dataset": "CIC-IDS2017"
+  },
+  "note": "stopped at epoch 20/30 -- day-disjoint train pool is ~4x the pooled path's capped size, ~2h/epoch vs ~30min/epoch; not directly comparable to the 30-epoch headline protocol without this caveat"
+}

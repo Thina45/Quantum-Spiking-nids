@@ -35,7 +35,7 @@ def make_device(n_wires: int, noise: Optional[NoiseConfig] = None):
                 if noise.phase_damping > 0:
                     qml.PhaseDamping(noise.phase_damping, wires=w)
 
-        return dev, noise_op, True
+        return dev, noise_op, noise.shots is None
 
     if noise.backend == "qiskit_aer":
         try:

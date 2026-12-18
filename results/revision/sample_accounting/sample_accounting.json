@@ -1,0 +1,116 @@
+{
+  "unsw_nb15": [
+    {
+      "stage": "raw_sampled",
+      "n": 200000,
+      "class_distribution": null
+    },
+    {
+      "stage": "after_cleaning_dedup",
+      "n": 130140,
+      "class_distribution": null
+    },
+    {
+      "stage": "after_label_extraction",
+      "n": 130140,
+      "class_distribution": {
+        "benign": 67184,
+        "attack": 62956,
+        "total": 130140
+      }
+    },
+    {
+      "stage": "after_split_train_pre_undersample",
+      "n": 91098,
+      "class_distribution": {
+        "benign": 47029,
+        "attack": 44069,
+        "total": 91098
+      }
+    },
+    {
+      "stage": "after_split_val",
+      "n": 13014,
+      "class_distribution": {
+        "benign": 6718,
+        "attack": 6296,
+        "total": 13014
+      }
+    },
+    {
+      "stage": "after_split_test",
+      "n": 26028,
+      "class_distribution": {
+        "benign": 13437,
+        "attack": 12591,
+        "total": 26028
+      }
+    },
+    {
+      "stage": "after_undersample_train_final",
+      "n": 88138,
+      "class_distribution": {
+        "benign": 44069,
+        "attack": 44069,
+        "total": 88138
+      }
+    }
+  ],
+  "cicids2017": [
+    {
+      "stage": "raw_sampled",
+      "n": 300000,
+      "class_distribution": null
+    },
+    {
+      "stage": "after_cleaning_dedup",
+      "n": 264368,
+      "class_distribution": null
+    },
+    {
+      "stage": "after_label_extraction",
+      "n": 264368,
+      "class_distribution": {
+        "benign": 212114,
+        "attack": 52254,
+        "total": 264368
+      }
+    },
+    {
+      "stage": "after_split_train_pre_undersample",
+      "n": 185057,
+      "class_distribution": {
+        "benign": 148479,
+        "attack": 36578,
+        "total": 185057
+      }
+    },
+    {
+      "stage": "after_split_val",
+      "n": 26437,
+      "class_distribution": {
+        "benign": 21212,
+        "attack": 5225,
+        "total": 26437
+      }
+    },
+    {
+      "stage": "after_split_test",
+      "n": 52874,
+      "class_distribution": {
+        "benign": 42423,
+        "attack": 10451,
+        "total": 52874
+      }
+    },
+    {
+      "stage": "after_undersample_train_final",
+      "n": 73156,
+      "class_distribution": {
+        "benign": 36578,
+        "attack": 36578,
+        "total": 73156
+      }
+    }
+  ]
+}
